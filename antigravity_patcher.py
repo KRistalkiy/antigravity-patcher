@@ -292,10 +292,18 @@ def watchdog_check(install_root):
 
     if cli:
         if is_process_running("agy.exe"):
-            log_msg("Непропатченный agy.exe, но agy сейчас работает — пропускаю до завершения")
-        else:
-            log_msg("Непропатченный agy.exe — перепатчиваю")
-            patch_logged(install_root, cli)
+            import time
+            log_msg("Непропатченный agy.exe, жду завершения (до 30 с)")
+            waited = 0
+            while is_process_running("agy.exe") and waited < 30:
+                time.sleep(5)
+                waited += 5
+            if is_process_running("agy.exe"):
+                log_msg("agy.exe не завершился — завершаю принудительно")
+                kill_process("agy.exe")
+                time.sleep(2)
+        log_msg("Непропатченный agy.exe — перепатчиваю")
+        patch_logged(install_root, cli)
 
     if desktop:
         if is_process_running("Antigravity.exe"):
@@ -447,16 +455,22 @@ def main():
         install = resolve_install(extra)
         ls_name = "language_server.exe"
         ag_name = "Antigravity.exe"
+        agy_name = "agy.exe"
         targets = None
         if is_process_running(ag_name):
             targets = [t for t in find_targets(install) if is_cli(t)]
             print(f"{ag_name} запущен — его файлы пропускаю, закрой его и повтори для полного патча.")
             if not targets:
                 sys.exit(1)
-        elif is_process_running(ls_name):
-            print(f"{ls_name} запущен — завершаю...")
-            kill_process(ls_name)
-            import time; time.sleep(1)
+        else:
+            if is_process_running(ls_name):
+                print(f"{ls_name} запущен — завершаю...")
+                kill_process(ls_name)
+                import time; time.sleep(1)
+        if is_process_running(agy_name):
+            print(f"{agy_name} запущен — завершаю...")
+            kill_process(agy_name)
+            import time; time.sleep(2)
         print(f"Патч {install}:")
         if patch(install, targets=targets):
             print("Готово.")
